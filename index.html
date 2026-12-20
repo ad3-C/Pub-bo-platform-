@@ -1078,7 +1078,7 @@ if (!document.getElementById('dynamic-loader-style')) {
 
 }  
     
-  function renderchapters() {
+  function renderChapters() {
   const list=document.getElementById('chapterList');if(!list)return;
   if(!bookChapters.length){list.innerHTML='<div style="text-align:center;padding:30px;color:var(--muted)">No chapters yet. Click "Generate All" or "Add Chapter" to begin.</div>';return}
   list.innerHTML=bookChapters.map((ch,i)=>`
