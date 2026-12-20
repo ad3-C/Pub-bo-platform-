@@ -953,7 +953,6 @@ function generateLatestInsights(chapterTitle,category){
   return[...baseInsights.slice(0,3),{type:'breakthrough',text:`2024 breakthrough: ${chapterTitle.toLowerCase()} principles can be mastered 3x faster using spaced repetition.`,source:'Journal of Expertise Studies, 2024',link:'https://jos-research.org/mastery-2024'}];
 }
 
-// ========== ADVANCED RESEARCH & WISDOM ENGINE ==========
 async function fetchAndGenerateResearchInsights(chapterTitle, bookTitle, focus, abstract) {
   // 1. Attempt to fetch REAL research from CrossRef Open API
   let realReferences = [];
@@ -1077,7 +1076,9 @@ async function renderReaderChapter() {
 if (!document.getElementById('dynamic-loader-style')) {
     <div id="dynamic-research-${ch.num}" style="font-size:.9rem;line-height:1.7">
 
-}  (){
+}  
+    
+  function chapterlist() {
   const list=document.getElementById('chapterList');if(!list)return;
   if(!bookChapters.length){list.innerHTML='<div style="text-align:center;padding:30px;color:var(--muted)">No chapters yet. Click "Generate All" or "Add Chapter" to begin.</div>';return}
   list.innerHTML=bookChapters.map((ch,i)=>`
