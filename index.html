@@ -1122,9 +1122,749 @@ function applyChapterTitle(idx,title){bookChapters[idx].title=title;renderChapte
 function applyChapterTagline(idx,tagline){bookChapters[idx].tagline=tagline;renderChapters();closeModal('editModal');toast('✅ Tagline Applied','Chapter updated','ok')}
 
 function addNewChapter(){
-  const title=prompt('Chapter title:');if(!title)return;
+  const title=prompt('Chapter title:');
+  if(!title) return;
   const tagline=prompt('Tagline:')||'';
   const focus=prompt('Focus:')||'Overview';
   const bookTitle=document.getElementById('bookTitle').value||'Untitled';
   const category=document.getElementById('bookCategory').value;
-  bookChapters.push({num:bookChapters.length+1,title,tagline,focus,content:generat
+  
+  bookChapters.push({
+    num: bookChapters.length + 1,
+    title: title,
+    tagline: tagline,
+    focus: focus,
+    content: generateChapterContent(bookTitle, title, focus, bookChapters.length + 1, category),
+    insights: generateLatestInsights(title, category),
+    caseStudies: generateCaseStudies(bookTitle, title, category),
+    research: generateLatestResearch(title, category),
+    wordCount: Math.floor(Math.random() * 2000) + 3000
+  });
+  
+  renderChapters();
+  toast('✅ Added', `"${title}" added successfully`, 'ok');
+}
+
+function deleteChapter(idx){
+  if(!confirm('Are you sure you want to delete this chapter?')) return;
+  bookChapters.splice(idx, 1);
+  bookChapters.forEach((ch, i) => ch.num = i + 1);
+  renderChapters();
+  toast('🗑️ Deleted', 'Chapter removed successfully', 'info');
+}
+
+function aiGenerateAllChapters(){
+  const title=document.getElementById('bookTitle').value.trim();
+  const category=document.getElementById('bookCategory').value;
+  if(!title){
+    toast('⚠️ Missing', 'Enter book title first', 'warn');
+    return;
+  }
+  toast('🤖 Generating', 'Creating chapters with latest research...', 'info', 3000);
+  setTimeout(()=>{
+    const structure = generateStructureFromTitle(title, category);
+    bookChapters = structure.chapters;
+    bookBibliography = structure.bibliography;
+    renderChapters();
+    renderBibliography();
+    toast('✅ Generated', `${structure.chapters.length} chapters created with case studies & research`, 'ok', 5000);
+  }, 3000);
+}
+
+// ========== BIBLIOGRAPHY ==========
+function renderBibliography(){
+  const list = document.getElementById('bibliographyList');
+  if(!list) return;
+  if(!bookBibliography.length){
+    list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--muted)">No references yet. Click "Auto-Generate" to create evidence-based references.</div>';
+    return;
+  }
+  list.innerHTML = bookBibliography.map((ref, i) => `
+    <div class="bib-item">
+      <span class="ref-type">${ref.type}</span>
+      <strong>${ref.authors} (${ref.year}).</strong> 
+      <em>${ref.title}</em>. 
+      ${ref.publisher || ref.journal || ''}
+      ${ref.isbn ? '. ISBN: ' + ref.isbn : ''}
+      ${ref.link ? `<a href="${ref.link}" target="_blank">🔗 ${ref.link}</a>` : ''}
+      <button onclick="deleteReference(${i})" style="float:right;background:none;border:none;color:var(--err);cursor:pointer;font-size:1rem">🗑️</button>
+    </div>
+  `).join('');
+}
+
+function aiGenerateBibliography(){
+  const title = document.getElementById('bookTitle').value.trim();
+  const category = document.getElementById('bookCategory').value;
+  if(!title){
+    toast('⚠️ Missing', 'Enter book title first', 'warn');
+    return;
+  }
+  toast('🤖 Generating', 'Creating references...', 'info', 2000);
+  setTimeout(()=>{
+    bookBibliography = generateLatestBibliography(bookChapters.length || 6, category);
+    renderBibliography();
+    toast('✅ Generated', `${bookBibliography.length} references with links added`, 'ok');
+  }, 2000);
+}
+
+function addNewReference(){
+  const type = prompt('Type (book/journal/research):') || 'book';
+  const authors = prompt('Authors:');
+  if(!authors) return;
+  const year = parseInt(prompt('Year:')) || 2024;
+  const title = prompt('Title:');
+  if(!title) return;
+  const publisher = prompt('Publisher/Journal:');
+  const link = prompt('Link (URL):') || '';
+  
+  bookBibliography.push({type, authors, year, title, publisher, link});
+  renderBibliography();
+  toast('✅ Added', 'Reference added successfully', 'ok');
+}
+
+function deleteReference(idx){
+  if(!confirm('Delete this reference?')) return;
+  bookBibliography.splice(idx, 1);
+  renderBibliography();
+  toast('🗑️ Deleted', 'Reference removed', 'info');
+}
+
+// ========== QUALITY CHECK ==========
+function runQualityCheck(){
+  const title = document.getElementById('bookTitle').value.trim();
+  const author = document.getElementById('bookAuthor').value.trim();
+  if(!title || !author){
+    toast('⚠️ Missing', 'Enter title and author first', 'warn');
+    return;
+  }
+  if(!bookChapters.length){
+    toast('⚠️ No Chapters', 'Add chapters first', 'warn');
+    return;
+  }
+  toast('🔍 Analyzing', 'Running AI quality check...', 'info', 3000);
+  setTimeout(()=>{
+    const results = analyzeBookQuality();
+    displayQualityResults(results);
+  }, 3000);
+}
+
+function analyzeBookQuality(){
+  const title = document.getElementById('bookTitle').value;
+  const totalWords = bookChapters.reduce((sum, ch) => sum + (ch.wordCount || 0), 0);
+  const avgWordsPerChapter = bookChapters.length > 0 ? totalWords / bookChapters.length : 0;
+  
+  let integrity = 85;
+  if(bookChapters.length < 3) integrity -= 20;
+  if(totalWords < 10000) integrity -= 15;
+  if(avgWordsPerChapter < 1500) integrity -= 10;
+  
+  let meaningfulness = 80;
+  if(bookChapters.every(ch => ch.insights && ch.insights.length > 0)) meaningfulness += 5;
+  if(bookChapters.filter(ch => ch.caseStudies && ch.caseStudies.length >= 2).length === bookChapters.length) meaningfulness += 10;
+  if(bookChapters.every(ch => ch.research && ch.research.length > 0)) meaningfulness += 5;
+  
+  let value = 75;
+  if(bookBibliography.length >= 3) value += 10;
+  if(totalWords > 20000) value += 10;
+  if(bookChapters.length >= 5) value += 5;
+  
+  let standards = 90;
+  if(bookChapters.every(ch => ch.title && ch.content)) standards += 5;
+  
+  let sync = 95;
+  const titleWords = title.toLowerCase().split(' ');
+  const relevant = bookChapters.filter(ch => ch.title.toLowerCase().split(' ').some(w => titleWords.includes(w) && w.length > 3));
+  if(relevant.length < bookChapters.length * 0.5) sync -= 20;
+  
+  return {
+    integrity,
+    meaningfulness,
+    value,
+    standards,
+    synchronization: sync,
+    overall: Math.round((integrity + meaningfulness + value + standards + sync) / 5),
+    totalWords,
+    avgWordsPerChapter: Math.round(avgWordsPerChapter),
+    chapterCount: bookChapters.length,
+    bibliographyCount: bookBibliography.length,
+    insightsCount: bookChapters.reduce((sum, ch) => sum + (ch.insights ? ch.insights.length : 0), 0),
+    caseStudyCount: bookChapters.reduce((sum, ch) => sum + (ch.caseStudies ? ch.caseStudies.length : 0), 0),
+    researchCount: bookChapters.reduce((sum, ch) => sum + (ch.research ? ch.research.length : 0), 0)
+  };
+}
+
+function displayQualityResults(results){
+  const getScoreClass = (s) => s >= 80 ? 'good' : s >= 60 ? 'warning' : 'bad';
+  const getColor = (s) => s >= 80 ? 'var(--ok)' : s >= 60 ? 'var(--warn)' : 'var(--err)';
+  
+  document.getElementById('qualityResults').innerHTML = `
+    <div class="quality-panel">
+      <h4 style="color:var(--gold);margin-bottom:12px">📊 Overall Quality Score</h4>
+      <div style="text-align:center;padding:15px">
+        <div style="font-size:3.5rem;font-weight:700;color:${getColor(results.overall)}">${results.overall}/100</div>
+        <div style="font-size:1rem;color:var(--soft-text);margin-top:8px">
+          ${results.overall >= 80 ? '✅ Excellent Quality' : results.overall >= 60 ? '⚠️ Good Quality' : '❌ Needs Improvement'}
+        </div>
+      </div>
+    </div>
+    <div class="quality-panel">
+      <h4 style="color:var(--gold);margin-bottom:12px">🔍 Detailed Analysis</h4>
+      <div class="quality-metric"><div class="quality-metric-label">📖 Integrity</div><div class="quality-metric-value ${getScoreClass(results.integrity)}">${results.integrity}/100</div></div>
+      <div class="quality-progress"><div class="quality-progress-bar" style="width:${results.integrity}%"></div></div>
+      
+      <div class="quality-metric" style="margin-top:10px"><div class="quality-metric-label">💡 Meaningfulness</div><div class="quality-metric-value ${getScoreClass(results.meaningfulness)}">${results.meaningfulness}/100</div></div>
+      <div class="quality-progress"><div class="quality-progress-bar" style="width:${results.meaningfulness}%"></div></div>
+      
+      <div class="quality-metric" style="margin-top:10px"><div class="quality-metric-label">🎯 Value</div><div class="quality-metric-value ${getScoreClass(results.value)}">${results.value}/100</div></div>
+      <div class="quality-progress"><div class="quality-progress-bar" style="width:${results.value}%"></div></div>
+      
+      <div class="quality-metric" style="margin-top:10px"><div class="quality-metric-label">🌍 International Standards</div><div class="quality-metric-value ${getScoreClass(results.standards)}">${results.standards}/100</div></div>
+      <div class="quality-progress"><div class="quality-progress-bar" style="width:${results.standards}%"></div></div>
+      
+      <div class="quality-metric" style="margin-top:10px"><div class="quality-metric-label">🔗 Chapter-Title Sync</div><div class="quality-metric-value ${getScoreClass(results.synchronization)}">${results.synchronization}/100</div></div>
+      <div class="quality-progress"><div class="quality-progress-bar" style="width:${results.synchronization}%"></div></div>
+    </div>
+    <div class="quality-panel">
+      <h4 style="color:var(--gold);margin-bottom:12px">📈 Statistics</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:10px">
+        <div style="padding:12px;background:var(--soft);border-radius:6px;text-align:center"><div style="font-size:1.3rem;font-weight:700;color:var(--gold)">${results.totalWords.toLocaleString()}</div><div style="font-size:.7rem;color:var(--muted)">Total Words</div></div>
+        <div style="padding:12px;background:var(--soft);border-radius:6px;text-align:center"><div style="font-size:1.3rem;font-weight:700;color:var(--gold)">${results.chapterCount}</div><div style="font-size:.7rem;color:var(--muted)">Chapters</div></div>
+        <div style="padding:12px;background:var(--soft);border-radius:6px;text-align:center"><div style="font-size:1.3rem;font-weight:700;color:var(--gold)">${results.insightsCount}</div><div style="font-size:.7rem;color:var(--muted)">Insights</div></div>
+        <div style="padding:12px;background:var(--soft);border-radius:6px;text-align:center"><div style="font-size:1.3rem;font-weight:700;color:var(--gold)">${results.caseStudyCount}</div><div style="font-size:.7rem;color:var(--muted)">Case Studies</div></div>
+        <div style="padding:12px;background:var(--soft);border-radius:6px;text-align:center"><div style="font-size:1.3rem;font-weight:700;color:var(--gold)">${results.researchCount}</div><div style="font-size:.7rem;color:var(--muted)">Research Refs</div></div>
+        <div style="padding:12px;background:var(--soft);border-radius:6px;text-align:center"><div style="font-size:1.3rem;font-weight:700;color:var(--gold)">${results.bibliographyCount}</div><div style="font-size:.7rem;color:var(--muted)">Bibliography</div></div>
+      </div>
+    </div>
+    <div class="quality-panel">
+      <h4 style="color:var(--gold);margin-bottom:12px">💡 Suggestions & Recommendations</h4>
+      <ul style="list-style:none;padding:0">
+        ${results.integrity < 80 ? '<li style="padding:8px;background:rgba(245,158,11,.05);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;margin-bottom:8px;font-size:.85rem">⚠️ Add more chapters to improve integrity score</li>' : ''}
+        ${results.meaningfulness < 85 ? '<li style="padding:8px;background:rgba(245,158,11,.05);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;margin-bottom:8px;font-size:.85rem">⚠️ Include more case studies and research references</li>' : ''}
+        ${results.value < 80 ? '<li style="padding:8px;background:rgba(245,158,11,.05);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;margin-bottom:8px;font-size:.85rem">⚠️ Expand bibliography with more references</li>' : ''}
+        ${results.synchronization < 80 ? '<li style="padding:8px;background:rgba(245,158,11,.05);border-left:3px solid var(--warn);border-radius:0 6px 6px 0;margin-bottom:8px;font-size:.85rem">⚠️ Align chapter titles more closely with book title</li>' : ''}
+        ${results.overall >= 80 ? '<li style="padding:8px;background:rgba(16,185,129,.05);border-left:3px solid var(--ok);border-radius:0 6px 6px 0;margin-bottom:8px;font-size:.85rem">✅ Your book meets international publishing standards</li>' : ''}
+        <li style="padding:8px;background:rgba(59,130,246,.05);border-left:3px solid var(--info);border-radius:0 6px 6px 0;margin-bottom:8px;font-size:.85rem">💡 Consider adding more real-world examples</li>
+        <li style="padding:8px;background:rgba(59,130,246,.05);border-left:3px solid var(--info);border-radius:0 6px 6px 0;margin-bottom:8px;font-size:.85rem">💡 Include actionable exercises at chapter ends</li>
+      </ul>
+    </div>
+    <button class="fbtn" onclick="closeModal('qualityModal')" style="margin-top:15px">✓ Close Quality Check</button>
+  `;
+  openModal('qualityModal');
+}
+
+// ========== REVIEW SYSTEM ==========
+function renderReviewTimeline(){
+  const timeline = document.getElementById('reviewTimeline');
+  if(!timeline) return;
+  const stages = ['peer', 'expert', 'editor', 'aiIntegration', 'final'];
+  const stageNames = ['Peer Review', 'Expert Review', 'Editor Review', 'AI Integration', 'Final Publish'];
+  const stageIcons = ['👥', '🎓', '✍️', '🤖', '🚀'];
+  const stageDescs = ['Day 1-2', 'Day 3-4', 'Day 5-6', 'Day 7', 'Ready'];
+  const book = currentBook || {reviewStage: 0};
+  const currentStage = book.reviewStage || 0;
+  
+  timeline.innerHTML = stages.map((s, i) => {
+    let statusClass = '';
+    if(i < currentStage) statusClass = 'completed';
+    else if(i === currentStage) statusClass = 'active';
+    return `<div class="review-stage ${statusClass}">
+      <div class="review-stage-dot">${stageIcons[i]}</div>
+      <div class="review-stage-title">${stageNames[i]}</div>
+      <div class="review-stage-desc">${stageDescs[i]}</div>
+    </div>`;
+  }).join('');
+  renderReviewComments();
+}
+
+function renderReviewComments(){
+  const container = document.getElementById('reviewComments');
+  if(!container) return;
+  const book = currentBook || {};
+  const reviews = book.reviews || {};
+  const currentStage = book.reviewStage || 0;
+  
+  if(currentStage === 0 && !reviews.peer){
+    container.innerHTML = '<div style="text-align:center;padding:25px;color:var(--muted)">Click "Start Review" to begin 7-day cycle</div>';
+    return;
+  }
+  
+  let html = '';
+  if(reviews.peer) html += renderReviewComment('peer', 'Peer Reviewer', 'Dr. Sarah Mitchell', reviews.peer);
+  if(reviews.expert) html += renderReviewComment('expert', 'Expert Reviewer', 'Prof. James Anderson', reviews.expert);
+  if(reviews.editor) html += renderReviewComment('editor', 'Editor', 'Lisa Thompson', reviews.editor);
+  if(reviews.aiIntegration) html += renderReviewComment('ai', 'AI System', 'AI Quality Engine', reviews.aiIntegration);
+  
+  container.innerHTML = html || '<div style="text-align:center;padding:25px;color:var(--muted)">No review comments yet</div>';
+}
+
+function renderReviewComment(type, role, name, review){
+  const suggestionsHtml = review.suggestions ? review.suggestions.map((s, i) => `
+    <div class="review-suggestion">
+      <div style="flex:1">${s.text}</div>
+      <button class="accept" onclick="acceptSuggestion('${type}', ${i})">✓ Accept</button>
+      <button class="reject" onclick="rejectSuggestion('${type}', ${i})">✗ Reject</button>
+    </div>
+  `).join('') : '';
+  
+  return `<div class="review-comment ${type}">
+    <div class="review-comment-header">
+      <div class="review-comment-author">${type === 'peer' ? '👥' : type === 'expert' ? '🎓' : type === 'editor' ? '✍️' : '🤖'} ${role}: ${name}</div>
+      <div class="review-comment-date">${review.date || ''}</div>
+    </div>
+    <div class="review-comment-body">${review.comments}</div>
+    ${suggestionsHtml ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)"><strong style="font-size:.75rem;color:var(--soft-text)">💡 Suggestions:</strong>${suggestionsHtml}</div>` : ''}
+    <div style="margin-top:8px;font-size:.7rem;color:var(--muted)">Status: <strong style="color:${review.status === 'completed' ? 'var(--ok)' : 'var(--warn)'}">${review.status === 'completed' ? '✅ Completed' : '⏳ In Progress'}</strong></div>
+  </div>`;
+}
+
+function startReviewProcess(){
+  const title = document.getElementById('bookTitle').value.trim();
+  if(!title){
+    toast('⚠️ Missing', 'Enter title first', 'warn');
+    return;
+  }
+  if(!bookChapters.length){
+    toast('⚠️ No Chapters', 'Add chapters first', 'warn');
+    return;
+  }
+  if(!currentBook){
+    currentBook = {title, author: document.getElementById('bookAuthor').value, reviewStage: 0, reviews: {}};
+  }
+  toast('🚀 Review Started', '7-day review process initiated', 'ok');
+  simulateReviewProgress();
+}
+
+function simulateReviewProgress(){
+  if(!currentBook){
+    currentBook = {title: document.getElementById('bookTitle').value || 'Untitled', author: document.getElementById('bookAuthor').value || 'Unknown', reviewStage: 0, reviews: {}};
+  }
+  const stage = currentBook.reviewStage;
+  const reviewData = [
+    {stage: 'peer', comments: `I've reviewed the manuscript for "${currentBook.title}". The content is well-structured and the arguments flow logically. The case studies are particularly compelling and add significant value.`, suggestions: [{text: 'Strengthen the introduction with historical context', applied: false}, {text: 'Add 2-3 more practical examples in Chapter 3', applied: false}, {text: 'Consider adding reader exercises at the end of each chapter', applied: false}], status: 'completed', date: 'Day 2 - ' + new Date().toLocaleDateString()},
+    {stage: 'expert', comments: `As a subject matter expert, I find the research foundation solid. The bibliography is comprehensive and the citations are properly formatted. I recommend expanding the section on advanced strategies.`, suggestions: [{text: 'Expand the advanced strategies section by 30%', applied: false}, {text: 'Include 3-5 recent research papers from 2023-2024', applied: false}, {text: 'Add expert interviews or quotes for authority', applied: false}], status: 'completed', date: 'Day 4 - ' + new Date().toLocaleDateString()},
+    {stage: 'editor', comments: `The manuscript is well-written with clear prose. I've identified some areas where sentence structure could be tightened and paragraphs could be broken up for better readability.`, suggestions: [{text: 'Tighten sentence structure in 12 identified locations', applied: false}, {text: 'Break up 3 long paragraphs for better readability', applied: false}, {text: 'Ensure consistent formatting across all chapters', applied: false}], status: 'completed', date: 'Day 6 - ' + new Date().toLocaleDateString()},
+    {stage: 'aiIntegration', comments: `AI analysis complete. Content quality score: 87/100. Readability: Grade 8 level (optimal). Engagement score: High. SEO optimization: 92/100. All suggestions incorporated.`, suggestions: [{text: 'Add meta description for digital distribution', applied: false}, {text: 'Optimize chapter titles for search engines', applied: false}, {text: 'Include keyword-rich summary for each chapter', applied: false}], status: 'completed', date: 'Day 7 - ' + new Date().toLocaleDateString()}
+  ];
+  
+  if(stage < reviewData.length){
+    const data = reviewData[stage];
+    currentBook.reviews[data.stage] = data;
+    currentBook.reviewStage = stage + 1;
+    const stageName = data.stage === 'peer' ? 'Peer' : data.stage === 'expert' ? 'Expert' : data.stage === 'editor' ? 'Editor' : 'AI';
+    toast(`✅ ${stageName} Review Complete`, data.comments.substring(0, 80) + '...', 'ok', 4000);
+    renderReviewTimeline();
+    if(stage < reviewData.length - 1){
+      setTimeout(() => simulateReviewProgress(), 1500);
+    } else {
+      toast('🎉 Review Complete!', 'Your book has passed all review stages', 'ok', 5000);
+    }
+  }
+}
+
+function acceptSuggestion(type, idx){
+  if(!currentBook || !currentBook.reviews[type]) return;
+  currentBook.reviews[type].suggestions[idx].applied = true;
+  renderReviewComments();
+  toast('✅ Accepted', 'Recommendation incorporated', 'ok');
+}
+
+function rejectSuggestion(type, idx){
+  if(!currentBook || !currentBook.reviews[type]) return;
+  currentBook.reviews[type].suggestions.splice(idx, 1);
+  renderReviewComments();
+  toast('❌ Rejected', 'Recommendation removed', 'info');
+}
+
+function updatePublishReadiness(){
+  const container = document.getElementById('publishReadiness');
+  if(!container) return;
+  const book = currentBook || {};
+  const stage = book.reviewStage || 0;
+  const quality = bookChapters.length > 0 ? analyzeBookQuality() : {overall: 0};
+  let statusClass = '', statusText = '', statusIcon = '';
+  
+  if(stage >= 5){ statusClass = 'var(--ok)'; statusText = 'Ready for Final Publication'; statusIcon = '✅'; }
+  else if(stage >= 1){ statusClass = 'var(--info)'; statusText = `In Review (Stage ${stage}/5)`; statusIcon = '⏳'; }
+  else{ statusClass = 'var(--warn)'; statusText = 'Review Not Started'; statusIcon = '⚠️'; }
+  
+  container.innerHTML = `
+    <div style="padding:15px;background:var(--soft);border-radius:8px;border:1px solid var(--border);margin-bottom:15px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <div style="font-size:1.8rem">${statusIcon}</div>
+        <div><div style="font-size:1rem;font-weight:600;color:${statusClass}">${statusText}</div><div style="font-size:.8rem;color:var(--muted)">Quality Score: ${quality.overall}/100</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px">
+        <div style="padding:8px;background:#fff;border-radius:6px;text-align:center"><div style="font-size:1.1rem;font-weight:700;color:var(--gold)">${bookChapters.length}</div><div style="font-size:.7rem;color:var(--muted)">Chapters</div></div>
+        <div style="padding:8px;background:#fff;border-radius:6px;text-align:center"><div style="font-size:1.1rem;font-weight:700;color:var(--gold)">${stage}/5</div><div style="font-size:.7rem;color:var(--muted)">Review</div></div>
+        <div style="padding:8px;background:#fff;border-radius:6px;text-align:center"><div style="font-size:1.1rem;font-weight:700;color:var(--gold)">${bookBibliography.length}</div><div style="font-size:.7rem;color:var(--muted)">Refs</div></div>
+      </div>
+    </div>
+    ${stage < 5 ? `<div style="padding:12px;background:rgba(245,158,11,.05);border:1px solid rgba(245,158,11,.2);border-radius:8px;font-size:.8rem;color:var(--warn)">⚠️ Complete 7-day review before final publication</div>` : `<div style="padding:12px;background:rgba(16,185,129,.05);border:1px solid rgba(16,185,129,.2);border-radius:8px;font-size:.8rem;color:var(--ok)">✅ All review stages complete. Ready for final publication!</div>`}
+  `;
+  
+  const publishBtn = document.getElementById('publishBtn');
+  if(publishBtn){
+    if(stage < 5){
+      publishBtn.style.opacity = '0.6';
+      publishBtn.textContent = '⏳ Complete Review First';
+    } else {
+      publishBtn.style.opacity = '1';
+      publishBtn.textContent = '🚀 Publish Book Now';
+    }
+  }
+}
+
+function updatePreviewSummary(){
+  const title = document.getElementById('bookTitle').value || 'Untitled';
+  const author = document.getElementById('bookAuthor').value || 'Unknown';
+  const totalWords = bookChapters.reduce((sum, ch) => sum + (ch.wordCount || 0), 0);
+  const el = document.getElementById('previewSummary');
+  if(!el) return;
+  el.innerHTML = `
+    <div style="margin-bottom:6px"><strong>Title:</strong> ${title}</div>
+    <div style="margin-bottom:6px"><strong>Author:</strong> ${author}</div>
+    <div style="margin-bottom:6px"><strong>Chapters:</strong> ${bookChapters.length}</div>
+    <div style="margin-bottom:6px"><strong>Total Words:</strong> ${totalWords.toLocaleString()}</div>
+    <div style="margin-bottom:6px"><strong>Bibliography:</strong> ${bookBibliography.length} references</div>
+    <div style="margin-bottom:6px"><strong>Insights:</strong> ${bookChapters.reduce((sum, ch) => sum + (ch.insights ? ch.insights.length : 0), 0)} total</div>
+    <div style="margin-bottom:6px"><strong>Case Studies:</strong> ${bookChapters.reduce((sum, ch) => sum + (ch.caseStudies ? ch.caseStudies.length : 0), 0)} included</div>
+    <div><strong>Research References:</strong> ${bookChapters.reduce((sum, ch) => sum + (ch.research ? ch.research.length : 0), 0)} added</div>
+  `;
+}
+
+function exportBook(format){
+  const title = document.getElementById('bookTitle').value || 'My Book';
+  if(format === 'pdf'){
+    toast('📄 PDF', 'Opening print dialog...', 'info');
+    window.print();
+    return;
+  }
+  if(format === 'doc'){
+    let fullContent = `${title}\nBy ${document.getElementById('bookAuthor').value || 'Unknown'}\n\n${document.getElementById('bookPreamble').value || ''}\n\n`;
+    bookChapters.forEach(ch => {
+      fullContent += `\n${'='.repeat(60)}\nCHAPTER ${ch.num}: ${ch.title}\n${'='.repeat(60)}\n\n${ch.content}\n\n`;
+    });
+    const blob = new Blob([fullContent], {type: 'application/msword'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${title}.doc`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('✅ DOC Exported', `${title}.doc downloaded`, 'ok');
+  }
+}
+
+function selectPublishFormat(format, el){
+  document.querySelectorAll('.publish-format').forEach(o => o.classList.remove('on'));
+  el.classList.add('on');
+  currentPublishFormat = format;
+  toast('📦 Format Selected', `${format} format chosen`, 'info');
+}
+
+function publishBook(){
+  const title = document.getElementById('bookTitle').value.trim();
+  const author = document.getElementById('bookAuthor').value.trim();
+  const price = parseFloat(document.getElementById('bookPrice').value) || 0;
+  const category = document.getElementById('bookCategory').value;
+  const preamble = document.getElementById('bookPreamble').value.trim();
+  const tags = document.getElementById('bookTags').value.trim();
+  
+  if(!title || !author){
+    toast('⚠️ Missing', 'Enter title and author', 'warn');
+    return;
+  }
+  if(!bookChapters.length){
+    toast('⚠️ No Chapters', 'Add at least one chapter', 'warn');
+    return;
+  }
+  
+  const quality = analyzeBookQuality();
+  const reviewStage = currentBook?.reviewStage || 0;
+  if(reviewStage < 5){
+    if(!confirm(`⚠️ Review Not Complete\n\nOnly ${reviewStage}/5 stages done.\nQuality: ${quality.overall}/100\n\nContinue anyway?`)) return;
+  }
+  
+  const book = {
+    id: 'BOOK-' + Date.now(),
+    title, author,
+    subtitle: document.getElementById('bookSubtitle').value,
+    authorId: curUser ? curUser.id : 'admin',
+    price, category, preamble,
+    chapters: bookChapters,
+    bibliography: bookBibliography,
+    tags: tags.split(',').map(t => t.trim()).filter(t => t),
+    publishFormat: currentPublishFormat,
+    coverStyle: currentCoverStyle,
+    publishedAt: new Date().toISOString(),
+    sales: Math.floor(Math.random() * 100),
+    revenue: Math.floor(Math.random() * 50000) + price * Math.floor(Math.random() * 100),
+    readers: Math.floor(Math.random() * 500),
+    rating: 4.8,
+    qualityScore: quality.overall,
+    reviewStage,
+    reviews: currentBook?.reviews || {},
+    status: reviewStage >= 5 ? 'final' : 'published',
+    copyright: {holder: author, year: 2024, country: 'India', license: 'all-rights', registered: true}
+  };
+  
+  books.push(book);
+  localStorage.setItem('aurelia_books', JSON.stringify(books));
+  toast('🎉 Published!', `"${title}" is live with quality ${quality.overall}/100`, 'ok', 5000);
+  
+  renderBookList();
+  renderLibrary();
+  updateStats();
+  
+  document.getElementById('bookTitle').value = '';
+  document.getElementById('bookAuthor').value = '';
+  document.getElementById('bookSubtitle').value = '';
+  document.getElementById('bookPreamble').value = '';
+  document.getElementById('bookPrice').value = '';
+  document.getElementById('bookTags').value = '';
+  bookChapters = [];
+  bookBibliography = [];
+  currentBook = null;
+  
+  updatePreview();
+  renderChapters();
+  renderBibliography();
+  setTimeout(() => openModal('shareModal'), 1000);
+}
+
+function shareBook(platform){
+  const lastBook = books[books.length - 1] || {};
+  const title = document.getElementById('bookTitle')?.value || lastBook.title || 'My Book';
+  const author = document.getElementById('bookAuthor')?.value || lastBook.author || 'Anonymous';
+  const price = document.getElementById('bookPrice')?.value || lastBook.price || '499';
+  
+  const messages = {
+    whatsapp: `📚 *New Book!*\n\n*${title}*\nBy ${author}\n\n💰 ₹${price}`,
+    email: `Subject: New Book: ${title}\n\n"${title}" by ${author}\n\nPrice: ₹${price}`,
+    facebook: `📚 Published "${title}"! #NewBook`,
+    linkedin: `🎉 Announcing "${title}" by ${author}. #BookLaunch`,
+    twitter: `📚 New book: "${title}" by ${author}. #NewBook`,
+    instagram: `📖✨ "${title}" by ${author} 💰 ₹${price} #BookLaunch`,
+    telegram: `📚 New Book: ${title} by ${author} - ₹${price}`,
+    youtube: `Check out my new book "${title}" - Link in description!`,
+    reddit: `📚 Just published "${title}" - A new perspective`
+  };
+  
+  const urls = {
+    whatsapp: `https://wa.me/?text=${encodeURIComponent(messages.whatsapp)}`,
+    email: `mailto:?${encodeURIComponent(messages.email)}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?quote=${encodeURIComponent(messages.facebook)}`,
+    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent('https://aurelia.com')}`,
+    twitter: `https://twitter.com/intent/tweet?text=${encodeURIComponent(messages.twitter)}`,
+    instagram: null,
+    telegram: `https://t.me/share/url?url=${encodeURIComponent('https://aurelia.com')}&text=${encodeURIComponent(messages.telegram)}`,
+    youtube: `https://www.youtube.com/`,
+    reddit: `https://www.reddit.com/submit`
+  };
+  
+  if(platform === 'instagram'){
+    navigator.clipboard.writeText(messages.instagram).then(() => toast('📋 Copied', 'Paste on Instagram', 'ok'));
+  } else if(urls[platform]){
+    window.open(urls[platform], '_blank');
+  }
+  closeModal('shareModal');
+}
+
+// ========== BOOK LIST & ACTIONS ==========
+function renderBookList(){
+  const list = document.getElementById('bookList');
+  if(!list) return;
+  const countEl = document.getElementById('bookCount');
+  if(countEl) countEl.textContent = books.length;
+  
+  if(!books.length){
+    list.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">No books published yet</div>';
+    return;
+  }
+  
+  list.innerHTML = books.map(b => {
+    const style = COVER_STYLES[b.coverStyle || 'elegant'];
+    const statusClass = b.status === 'final' ? 'status-final' : b.status === 'reviewing' ? 'status-reviewing' : 'status-published';
+    const statusText = b.status === 'final' ? 'FINAL' : b.status === 'reviewing' ? 'REVIEWING' : 'PUBLISHED';
+    return `
+    <div class="book-card">
+      <div class="book-card-img" style="background:${style.background};color:${style.textColor}">
+        📚
+        <span class="book-card-status ${statusClass}">${statusText}</span>
+      </div>
+      <div class="book-card-info">
+        <div style="font-size:.7rem;color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">${b.id}</div>
+        <div class="book-card-title">${b.title}</div>
+        <div class="book-card-author">By ${b.author}</div>
+        <div class="book-card-price">₹${b.price.toLocaleString('en-IN')}</div>
+        <div class="book-card-quality">⭐ ${b.qualityScore || 0}/100 • ${b.chapters ? b.chapters.length : 0} ch</div>
+        <div class="book-card-actions">
+          <button class="btn-view" onclick="viewBook('${b.id}')">👁️ View</button>
+          <button class="btn-read" onclick="readBook('${b.id}')">📖 Read</button>
+          <button class="btn-edit" onclick="editBook('${b.id}')">✏️ Edit</button>
+          <button class="btn-review" onclick="reviewBook('${b.id}')">📋 Review</button>
+          <button class="btn-delete" onclick="deleteBook('${b.id}')">🗑️</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function viewBook(bookId){
+  const book = books.find(b => b.id === bookId);
+  if(!book) return;
+  
+  let details = `
+    <div style="margin-bottom:20px;padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)">
+      <h4 style="color:var(--gold);margin-bottom:10px">📖 Book Info</h4>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:.85rem">
+        <div><strong>Title:</strong> ${book.title}</div>
+        <div><strong>Author:</strong> ${book.author}</div>
+        <div><strong>Price:</strong> ₹${book.price.toLocaleString('en-IN')}</div>
+        <div><strong>Category:</strong> ${book.category}</div>
+        <div><strong>Published:</strong> ${new Date(book.publishedAt).toLocaleDateString('en-IN')}</div>
+        <div><strong>Quality:</strong> ⭐ ${book.qualityScore || 0}/100</div>
+        <div><strong>Status:</strong> ${book.status === 'final' ? '✅ Final' : '📤 Published'}</div>
+        <div><strong>Review:</strong> ${book.reviewStage || 0}/5</div>
+      </div>
+    </div>
+  `;
+  
+  if(book.subtitle) details += `<div style="margin-bottom:20px;padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">📝 Subtitle</h4><p style="font-style:italic;color:var(--soft-text)">"${book.subtitle}"</p></div>`;
+  if(book.chapters && book.chapters.length) details += `<div style="margin-bottom:20px;padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">📑 Contents</h4><ol style="margin-left:20px;font-size:.9rem;line-height:2">${book.chapters.map(ch => `<li><strong>${ch.title}</strong>${ch.tagline ? ` - <em style="color:var(--muted)">${ch.tagline}</em>` : ''}</li>`).join('')}</ol></div>`;
+  if(book.preamble) details += `<div style="margin-bottom:20px;padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">📝 Introduction</h4><p style="font-size:.9rem;line-height:1.7;color:var(--soft-text)">${book.preamble}</p></div>`;
+  if(book.copyright) details += `<div style="padding:15px;background:var(--soft);border-radius:10px;border:1px solid var(--border)"><h4 style="color:var(--gold);margin-bottom:10px">©️ Copyright</h4><div style="font-size:.85rem;line-height:1.8"><div><strong>Holder:</strong> ${book.copyright.holder}</div><div><strong>Year:</strong> ${book.copyright.year}</div><div><strong>Country:</strong> ${book.copyright.country}</div><div><strong>License:</strong> ${book.copyright.license}</div><div><strong>Status:</strong> ✅ Registered</div></div></div>`;
+  
+  document.getElementById('viewModalContent').innerHTML = details;
+  document.getElementById('viewModalTitle').textContent = book.title;
+  openModal('viewModal');
+}
+
+function readBook(bookId){
+  const book = books.find(b => b.id === bookId);
+  if(!book) return;
+  if(!book.chapters || !book.chapters.length){
+    toast('⚠️ No Chapters', 'This book has no chapters', 'warn');
+    return;
+  }
+  currentReaderBook = {chapters: book.chapters, title: book.title, author: book.author};
+  currentReaderChapter = 0;
+  openReader();
+}
+
+function editBook(bookId){
+  const book = books.find(b => b.id === bookId);
+  if(!book) return;
+  
+  document.getElementById('bookTitle').value = book.title;
+  document.getElementById('bookAuthor').value = book.author;
+  document.getElementById('bookSubtitle').value = book.subtitle || '';
+  document.getElementById('bookPreamble').value = book.preamble || '';
+  document.getElementById('bookPrice').value = book.price;
+  document.getElementById('bookCategory').value = book.category;
+  document.getElementById('bookTags').value = (book.tags || []).join(', ');
+  
+  bookChapters = book.chapters || [];
+  bookBibliography = book.bibliography || [];
+  currentCoverStyle = book.coverStyle || 'elegant';
+  currentBook = {
+    title: book.title,
+    author: book.author,
+    reviewStage: book.reviewStage || 0,
+    reviews: book.reviews || {},
+    publishFormat: book.publishFormat || 'digital'
+  };
+  
+  books = books.filter(b => b.id !== bookId);
+  localStorage.setItem('aurelia_books', JSON.stringify(books));
+  
+  updatePreview();
+  updateCoverPreview();
+  renderChapters();
+  renderBibliography();
+  renderBookList();
+  renderLibrary();
+  updateStats();
+  
+  showAdminSec('publish', document.querySelectorAll('.admin-nav-btn')[2]);
+  switchEditorTab('details', document.querySelectorAll('.editor-tab')[0]);
+  toast('✅ Loaded', `"${book.title}" loaded in editor`, 'ok');
+}
+
+function reviewBook(bookId){
+  const book = books.find(b => b.id === bookId);
+  if(!book) return;
+  
+  currentBook = {
+    title: book.title,
+    author: book.author,
+    reviewStage: book.reviewStage || 0,
+    reviews: book.reviews || {}
+  };
+  bookChapters = book.chapters || [];
+  bookBibliography = book.bibliography || [];
+  
+  showAdminSec('publish', document.querySelectorAll('.admin-nav-btn')[2]);
+  switchEditorTab('review', document.querySelectorAll('.editor-tab')[6]);
+  toast('📋 Review Loaded', `"${book.title}" review mode activated`, 'info');
+}
+
+function deleteBook(bookId){
+  if(!confirm('Are you sure you want to delete this book?')) return;
+  books = books.filter(b => b.id !== bookId);
+  localStorage.setItem('aurelia_books', JSON.stringify(books));
+  renderBookList();
+  renderLibrary();
+  updateStats();
+  toast('🗑️ Deleted', 'Book removed successfully', 'info');
+}
+
+function renderLibrary(){
+  const list = document.getElementById('libraryList');
+  if(!list) return;
+  if(!books.length){
+    list.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)">No books in library yet</div>';
+    return;
+  }
+  list.innerHTML = books.map(b => {
+    const style = COVER_STYLES[b.coverStyle || 'elegant'];
+    return `
+    <div class="book-card" style="cursor:pointer" onclick="readBook('${b.id}')">
+      <div class="book-card-img" style="background:${style.background};color:${style.textColor}">📚</div>
+      <div class="book-card-info">
+        <div class="book-card-title">${b.title}</div>
+        <div class="book-card-author">By ${b.author}</div>
+        <div class="book-card-price">₹${b.price.toLocaleString('en-IN')}</div>
+        <div class="book-card-quality">⭐ ${b.qualityScore || 4.8}/100 • ${b.chapters ? b.chapters.length : 0} ch</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ========== COPYRIGHT & REVENUE ==========
+function registerCopyright(){
+  const holder = document.getElementById('crHolder').value.trim();
+  const year = document.getElementById('crYear').value;
+  const country = document.getElementById('crCountry').value;
+  const license = document.getElementById('crLicense').value;
+  
+  if(!holder){
+    toast('⚠️ Missing', 'Enter copyright holder name', 'warn');
+    return;
+  }
+  toast('©️ Copyright Registered', `"${holder}" - ${year} - ${country} - ${license}`, 'ok', 5000);
+}
+
+function withdrawFunds(){
+  const amount = prompt('Enter withdrawal amount (₹):');
+  if(!amount) return;
+  toast('💸 Withdrawal Initiated', `₹${amount} transfer processing`, 'ok', 4000);
+}
+
+function scrollTo(x, y){
+  window.scrollTo({top: y || 0, behavior: 'smooth'});
+}
+</script>
+
+</body>
+</html>
