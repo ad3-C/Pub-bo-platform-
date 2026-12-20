@@ -1036,7 +1036,48 @@ function generateLatestBibliography(chapterCount,category){
 }
 
 // ========== MODULE 11: CHAPTER MANAGEMENT ==========
-function renderChapters(){
+async function renderReaderChapter() {
+  const ch = currentReaderBook.chapters[currentReaderChapter];
+  let content = `<div class="reader-view">`;
+  
+  // Book Header for Context
+  if (currentReaderChapter === 0) {
+    content += `<h1>${currentReaderBook.title}</h1>
+    <p style="text-align:center;font-size:1.1rem;color:var(--soft-text);margin-bottom:25px">By ${currentReaderBook.author}</p>
+    <div style="text-align:center;margin:30px 0;padding:20px;background:rgba(212,175,55,0.05);border-radius:10px;border-left:4px solid var(--gold)">
+      <h3 style="color:var(--gold);margin-bottom:10px">📜 The Essence & Abstract</div>
+      <p style="font-style:italic;line-height:1.8">${document.getElementById('bookPreamble').value || 'This book is a culmination of generational wisdom, designed to elevate human potential, foster capability development, and provide a timeless framework for learners and doers to transcend limitations and achieve their highest potential.'}</p>
+    </div>
+    <div style="text-align:center;margin:30px 0"><h2 style="color:var(--gold);border:none">Table of Contents</h2><ol style="text-align:left;max-width:500px;margin:15px auto;line-height:2">${currentReaderBook.chapters.map((c, i) => `<li style="cursor:pointer;color:var(--text-soft)" onclick="currentReaderChapter=${i};renderReaderChapter()">${c.title}</li>`).join('')}</ol></div>`;
+  }
+  
+  content += `<h2 class="chapter-title">Chapter ${ch.num}: ${ch.title}</h2>`;
+  if (ch.tagline) content += `<p style="text-align:center;color:var(--muted);font-style:italic;margin-bottom:25px">"${ch.tagline}"</p>`;
+  content += `<div style="white-space:pre-wrap;line-height:1.8">${ch.content}</div>`;
+  
+  if (ch.insights && ch.insights.length) {
+    content += `<div style="margin-top:30px;padding:20px;background:rgba(16,185,129,.05);border-left:4px solid var(--ok);border-radius:0 8px 8px 0"><h3 style="color:var(--ok);margin-bottom:10px">💡 Key Insights</h3>`;
+    ch.insights.forEach(ins => {
+      content += `<p style="margin-bottom:8px"><strong>${ins.type.toUpperCase()}:</strong> ${ins.text}</p>${ins.link && ins.link !== '#' ? `<a href="${ins.link}" target="_blank" style="color:var(--info);font-size:.8rem;display:block;margin-bottom:10px">🔗 Read Full Research →</a>` : ''}`;
+    });
+    content += `</div>`;
+      const titlePrefix = isWisdom ? '🌟 Timeless Wisdom Synthesis' : '🔬 Academic Research';
+      const border = isWisdom ? 'var(--gold)' : 'var(--info)';
+    <p style="text-align:center;font-style:italic;color:var(--text-soft);margin-bottom:20px">Synthesized from global academic journals and timeless wisdom to elevate your understanding.</p>
+        <p style="margin-bottom:8px"><strong>Source:</strong> ${ins.journal}</p>
+        <h5 style="color:${isWisdom ? 'var(--gold-dark)' : 'var(--info)'};margin-bottom:8px">${titlePrefix}</h3>
+      html += `<div style="padding:15px;background:${bg};border-left:4px solid ${border};border-radius:0 8px 8px 0;margin-bottom:15px">
+  document.getElementById('nextBtn').disabled = currentReaderChapter === currentReaderBook.chapters.length - 1;
+  }
+  loadDynamicResearchForChapter(ch.num, currentReaderBook.title, ch.title, ch.focus, document.getElementById('bookPreamble').value);
+  // Trigger async fetch for real research + wisdom synthesis
+  style.id = 'dynamic-loader-style';
+  document.head.appendChild(style);
+    container.innerHTML = `<p style="text-align:center;color:var(--muted)">Unable to load external insights. The essence of this chapter remains a timeless guide for capability development and human potential.</p>`;
+if (!document.getElementById('dynamic-loader-style')) {
+    <div id="dynamic-research-${ch.num}" style="font-size:.9rem;line-height:1.7">
+
+}  (){
   const list=document.getElementById('chapterList');if(!list)return;
   if(!bookChapters.length){list.innerHTML='<div style="text-align:center;padding:30px;color:var(--muted)">No chapters yet. Click "Generate All" or "Add Chapter" to begin.</div>';return}
   list.innerHTML=bookChapters.map((ch,i)=>`
